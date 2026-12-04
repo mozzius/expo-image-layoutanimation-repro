@@ -1,6 +1,6 @@
 diff -ru a/ios/ImageModule.swift b/ios/ImageModule.swift
---- a/ios/ImageModule.swift	2026-12-04 16:44:56
-+++ b/ios/ImageModule.swift	2026-12-04 16:44:56
+--- a/ios/ImageModule.swift	2026-12-04 19:58:56
++++ b/ios/ImageModule.swift	2026-12-04 19:58:56
 @@ -35,6 +35,7 @@
        )
  
@@ -60,7 +60,7 @@ diff -ru a/ios/ImageModule.swift b/ios/ImageModule.swift
          view.loadingOptions.remove([.lowPriority, .highPriority])
  
          if let priority = priority?.toSDWebImageOptions() {
-@@ -91,6 +101,7 @@
+@@ -91,61 +101,75 @@
        }
  
        Prop("cachePolicy") { (view, cachePolicy: ImageCachePolicy?) in
@@ -68,7 +68,27 @@ diff -ru a/ios/ImageModule.swift b/ios/ImageModule.swift
          view.cachePolicy = cachePolicy ?? .disk
        }
  
-@@ -114,34 +125,42 @@
+       Prop("enableLiveTextInteraction") { (view, enableLiveTextInteraction: Bool?) in
++        view.needsReload = true
+         #if !os(tvOS)
+         view.enableLiveTextInteraction = enableLiveTextInteraction ?? false
+         #endif
+       }
+ 
+       Prop("accessible") { (view, accessible: Bool?) in
++        view.needsReload = true
+         view.sdImageView.isAccessibilityElement = accessible ?? false
+       }
+ 
+       Prop("accessibilityLabel") { (view, label: String?) in
++        view.needsReload = true
+         view.sdImageView.accessibilityLabel = label
+       }
+ 
+       Prop("accessibilityElementsHidden") { (view, hidden: Bool?) in
++        view.needsReload = true
+         view.accessibilityElementsHidden = hidden ?? false
+         view.sdImageView.accessibilityElementsHidden = hidden ?? false
        }
  
        Prop("recyclingKey") { (view, key: String?) in
@@ -111,7 +131,12 @@ diff -ru a/ios/ImageModule.swift b/ios/ImageModule.swift
          view.enforceEarlyResizing = enforceEarlyResizing
        }
  
-@@ -180,7 +199,7 @@
+       Prop("preferHighDynamicRange", false) { (view, preferHighDynamicRange: Bool) in
++        view.needsReload = true
+         if #available(iOS 17.0, macCatalyst 17.0, tvOS 17.0, *) {
+           view.sdImageView.preferredImageDynamicRange = preferHighDynamicRange ? .constrainedHigh : .unspecified
+         }
+@@ -180,7 +204,7 @@
        }
  
        OnViewDidUpdateProps { view in
@@ -120,30 +145,40 @@ diff -ru a/ios/ImageModule.swift b/ios/ImageModule.swift
        }
      }
  
+Only in b/ios: ImageModule.swift.orig
 diff -ru a/ios/ImageView.swift b/ios/ImageView.swift
---- a/ios/ImageView.swift	2026-12-04 16:44:56
-+++ b/ios/ImageView.swift	2026-12-04 16:44:56
-@@ -102,6 +102,8 @@
+--- a/ios/ImageView.swift	2026-12-04 19:58:56
++++ b/ios/ImageView.swift	2026-12-04 19:58:56
+@@ -102,6 +102,14 @@
  
    var lockResource: Bool = false
  
++  /**
++   Whether a prop changed since the last reload.
++   React Native also updates the props of a view when only its style props change, for example on each frame of a
++   `LayoutAnimation`. Reloading on such updates cancels the load that is in progress, so the image does not show until
++   the updates stop.
++   */
 +  var needsReload: Bool = true
 +
    var enforceEarlyResizing: Bool = false
  
    var recyclingKey: String? {
-@@ -194,6 +196,14 @@
-   }
+@@ -195,10 +203,17 @@
  
    // MARK: - Implementation
-+
-+  func reloadIfNeeded() {
-+    guard needsReload && !lockResource else {
-+      return
-+    }
-+    needsReload = false
-+    reload()
-+  }
  
++  func reloadIfNeeded() {
++    if needsReload {
++      reload()
++    }
++  }
++
    func reload(force: Bool = false) {
      if lockResource && !force {
+       return
+     }
++    needsReload = false
+     if isViewEmpty {
+       if placeholderImage != nil {
+         displayPlaceholderIfNecessary()

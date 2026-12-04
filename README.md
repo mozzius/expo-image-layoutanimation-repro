@@ -99,11 +99,17 @@ reload when no load-affecting prop changed.
 `expo-image-reload-if-needed.patch` makes iOS do what Android does:
 
 - `ImageView` gets `var needsReload = true` and `reloadIfNeeded()`.
-- Every load-affecting `Prop` setter sets `view.needsReload = true`.
+- Every `Prop` setter sets `view.needsReload = true`.
+- `reload()` clears the flag once it gets past the `lockResource` check.
 - `OnViewDidUpdateProps` calls `view.reloadIfNeeded()` instead of
   `view.reload()`.
 
-SDK 58 links expo-image as a precompiled XCFramework, so editing its Swift
+This is the same change as https://github.com/expo/expo/pull/54925, ported to
+expo-image 58.0.19.
+
+In SDK 58 the generated `Podfile` turns on precompiled Expo modules by default
+(`EXPO_USE_PRECOMPILED_MODULES`), and this app uses the prebuilt React Native
+core, so expo-image is linked as a precompiled XCFramework. Editing its Swift
 sources has no effect until you build it from source:
 
 ```sh
@@ -113,3 +119,7 @@ patch -p1 -d node_modules/expo-image < expo-image-reload-if-needed.patch
 (cd ios && pod install)
 npx expo run:ios
 ```
+
+Precompiled modules need the prebuilt React Native core. Apps that build React
+Native from source (`ios.buildReactNativeFromSource` in `expo-build-properties`)
+already build every Expo module from source, so they only need the patch.
